@@ -1,0 +1,116 @@
+import json
+import sqlite3
+
+
+####### create the connection and the executor which will execute our sql queries
+def create_table():
+    connection = sqlite3.connect("classifications.db")
+    cursor = connection.cursor()
+    ####### create the table if not exists
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS classifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message TEXT NOT NULL,
+            category TEXT NOT NULL,
+            scores TEXT NOT NULL,
+            matched_keywords TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    connection.commit()
+    cursor.close()
+    connection.close()
+
+
+####### insert into the table new record
+def insert_classification(message, category, scores, matched_keywords):
+    connection = None
+    cursor = None
+    try:
+        connection = sqlite3.connect("classifications.db")
+        cursor = connection.cursor()
+        scores_json = json.dumps(scores)
+        matched_keywords_json = json.dumps(matched_keywords)
+        cursor.execute(
+            """INSERT INTO classifications
+            (message, category, scores, matched_keywords)
+            VALUES (?, ?, ?, ?)""",
+            (message, category, scores_json, matched_keywords_json)
+        )
+        connection.commit()
+    except sqlite3.Error as e:
+        print(e)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+
+####### select last record
+cursor.execute("SELECT * FROM classifications ORDER BY id DESC LIMIT 1;")
+last_record = cursor.fetchone()
+print(f"last_record is {last_record} and the type is {type(last_record)}")
+scores_last_record = json.loads(last_record[3])
+matched_keywords_last_record = json.loads(last_record[4])
+print(f"scores_last_record is {scores_last_record} and the type is {type(scores_last_record)}")
+print(f"matched_keywords_last_record is {matched_keywords_last_record} and the type is {type(matched_keywords_last_record)}")
+
+####### update a record
+cursor.execute("""UPDATE classifications SET category= ? WHERE id= ? """, ("Technical issue",4 ))
+connection.commit()
+
+####### delete a record
+cursor.execute("""DELETE FROM classifications WHERE id=? """, (4,))
+connection.commit()
+
+####### select all records
+cursor.execute("SELECT * FROM classifications")
+result = cursor.fetchall()
+print(result)
+
+####### rollback a transaction
+scores_rollback = {
+    "Technical issue": 0,
+    "Billing issue": 0
+}
+matched_keywords_rollback = {
+    "Technical issue": [],
+    "Billing issue": []
+}
+scores__rollback_json = json.dumps(scores_rollback)
+matched_keywords__rollback_json = json.dumps(matched_keywords_rollback)
+cursor.execute("INSERT INTO classifications (message, category, scores, matched_keywords) "
+               "VALUES (?,?,?,?)", ("Testing rollback","General question",scores__rollback_json, matched_keywords__rollback_json ), )
+connection.rollback()
+cursor.execute("SELECT * FROM classifications WHERE message = ?", ("Testing rollback",))
+uncommitted_record = cursor.fetchone()
+print(f'the uncommitted record is {uncommitted_record}')
+
+####### test a negative scenario with rollback a transaction
+try:
+    cursor.execute("INSERT INTO classifications (message, category, scores, matched_keywords)  "
+                   "Values (?,?,?,?)", ("Transaction test2","General question",scores__rollback_json, matched_keywords__rollback_json ))
+    cursor.execute(
+        "INSERT INTO classifications (message, category, scores, matched_keywords) "
+        "VALUES (?, ?, ?, ?)",
+        ("Invalid transaction", None, "{}", "{}")
+    )
+    connection.commit()
+except sqlite3.Error as e:
+    connection.rollback()
+    print(e)
+
+cursor.execute("SELECT * FROM classifications WHERE message = ?", ("Transaction test2",))
+uncommitted_record2 = cursor.fetchone()
+print(f'the uncommitted record 2 is {uncommitted_record2}')
+
+
+
+cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+results = cursor.fetchall()
+print(results)
+
+
+cursor.close()
+connection.close()
