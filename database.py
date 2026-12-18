@@ -22,11 +22,11 @@ def create_table(db_path="classifications.db"):
 
 
 ####### insert into the table new record
-def insert_classification(message, category, scores, matched_keywords):
+def insert_classification(message, category, scores, matched_keywords, db_path="classifications.db"):
     connection = None
     cursor = None
     try:
-        connection = sqlite3.connect("classifications.db")
+        connection = sqlite3.connect(db_path)
         cursor = connection.cursor()
         scores_json = json.dumps(scores)
         matched_keywords_json = json.dumps(matched_keywords)
@@ -38,7 +38,8 @@ def insert_classification(message, category, scores, matched_keywords):
         )
         connection.commit()
     except sqlite3.Error as e:
-        print(e)
+        if connection is not None:
+            connection.rollback()
     finally:
         if cursor is not None:
             cursor.close()
