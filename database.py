@@ -1,10 +1,9 @@
 import json
 import sqlite3
 
-
 ####### create the connection and the executor which will execute our sql queries
-def create_table():
-    connection = sqlite3.connect("classifications.db")
+def create_table(db_path="classifications.db"):
+    connection = sqlite3.connect(db_path)
     cursor = connection.cursor()
     ####### create the table if not exists
     cursor.execute("""
@@ -47,21 +46,20 @@ def insert_classification(message, category, scores, matched_keywords):
             connection.close()
 
 
-####### select last record
+
+
+
+""" ####### select last record
 cursor.execute("SELECT * FROM classifications ORDER BY id DESC LIMIT 1;")
 last_record = cursor.fetchone()
-print(f"last_record is {last_record} and the type is {type(last_record)}")
-scores_last_record = json.loads(last_record[3])
-matched_keywords_last_record = json.loads(last_record[4])
-print(f"scores_last_record is {scores_last_record} and the type is {type(scores_last_record)}")
 print(f"matched_keywords_last_record is {matched_keywords_last_record} and the type is {type(matched_keywords_last_record)}")
 
 ####### update a record
-cursor.execute("""UPDATE classifications SET category= ? WHERE id= ? """, ("Technical issue",4 ))
+cursor.execute(""UPDATE classifications SET category= ? WHERE id= ? "", ("Technical issue",4 ))
 connection.commit()
 
 ####### delete a record
-cursor.execute("""DELETE FROM classifications WHERE id=? """, (4,))
+cursor.execute(""DELETE FROM classifications WHERE id=? "", (4,))
 connection.commit()
 
 ####### select all records
@@ -113,4 +111,4 @@ print(results)
 
 
 cursor.close()
-connection.close()
+connection.close()"""
