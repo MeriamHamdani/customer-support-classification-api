@@ -3,22 +3,32 @@ import sqlite3
 
 ####### create the connection and the executor which will execute our sql queries
 def create_table(db_path="classifications.db"):
-    connection = sqlite3.connect(db_path)
-    cursor = connection.cursor()
-    ####### create the table if not exists
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS classifications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            message TEXT NOT NULL,
-            category TEXT NOT NULL,
-            scores TEXT NOT NULL,
-            matched_keywords TEXT NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    connection.commit()
-    cursor.close()
-    connection.close()
+    connection = None
+    cursor = None
+    try:
+        connection = sqlite3.connect(db_path)
+        cursor = connection.cursor()
+        ####### create the table if not exists
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS classifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL,
+                category TEXT NOT NULL,
+                scores TEXT NOT NULL,
+                matched_keywords TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.commit()
+    except sqlite3.Error:
+        if connection is not None:
+            connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
 
 
 ####### insert into the table new record
@@ -37,9 +47,10 @@ def insert_classification(message, category, scores, matched_keywords, db_path="
             (message, category, scores_json, matched_keywords_json)
         )
         connection.commit()
-    except sqlite3.Error as e:
+    except sqlite3.Error:
         if connection is not None:
             connection.rollback()
+        raise
     finally:
         if cursor is not None:
             cursor.close()
