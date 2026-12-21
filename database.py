@@ -1,6 +1,10 @@
 import json
 import sqlite3
 
+import logging
+logger = logging.getLogger(__name__)
+
+
 ####### create the connection and the executor which will execute our sql queries
 def create_table(db_path="classifications.db"):
     connection = None
@@ -56,6 +60,38 @@ def insert_classification(message, category, scores, matched_keywords, db_path="
             cursor.close()
         if connection is not None:
             connection.close()
+
+def get_classifications(db_path="classifications.db"):
+    cursor = None
+    connection = None
+    try:
+        connection = sqlite3.connect(db_path)
+        cursor = connection.cursor()
+        cursor.execute("SELECT * FROM classifications ORDER BY id")
+        all_records_tuple = cursor.fetchall() #a list of tuples
+        if len(all_records_tuple) == 0:
+            logger.info("No records found! The table is still empty")
+            return []
+        else:
+            all_records_list = []
+            for record in all_records_tuple:
+                record_dict = {}
+                record_dict["id"] = record[0]
+                record_dict["message"] = record[1]
+                record_dict["category"] = record[2]
+                scores = json.loads(record[3])
+                matched_keywords = json.loads(record[4])
+                record_dict["scores"] = scores
+                record_dict["matched_keywords"] = matched_keywords
+                all_records_list.append(record_dict)
+                print(f'record_dict: {record_dict}')
+            return all_records_list
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
 
 
 
