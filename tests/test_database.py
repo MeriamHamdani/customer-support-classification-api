@@ -1,7 +1,12 @@
 import json
 import pytest
 
-from database import create_table, insert_classification
+from database import (
+    create_table,
+    insert_classification,
+    get_classifications,
+    get_classification_by_id,
+)
 import sqlite3
 
 def test_create_table(tmp_path):
@@ -22,7 +27,7 @@ def test_create_table(tmp_path):
         if connection is not None:
             connection.close()
 
-def test_insert_classifications(tmp_path):
+def test_insert_classification(tmp_path):
     cursor = None
     connection = None
     db_path = tmp_path / "classifications_temp.db"
@@ -32,12 +37,14 @@ def test_insert_classifications(tmp_path):
         category = "Technical issue"
         scores = {"Technical issue": 1, "Billing issue": 0}
         matched_keywords = { "Technical issue": ["bug"], "Billing issue": []}
-        insert_classification(message, category, scores, matched_keywords,db_path)
+        record = insert_classification(message, category, scores, matched_keywords,db_path)
+        assert isinstance(record, int)
         connection = sqlite3.connect(db_path)
         cursor = connection.cursor()
         cursor.execute("SELECT * FROM classifications ORDER BY id DESC LIMIT 1;")
         last_record = cursor.fetchone()
-        print(last_record)
+        #test The ID corresponds to the inserted database record
+        assert record == last_record[0]
         assert last_record is not None
         assert last_record[1] == message
         assert last_record[2] == category
@@ -89,9 +96,12 @@ def test_insert_two_valid_classifications(message, category, scores, matched_key
     try:
         create_table(db_path)
         #insert the first row
-        insert_classification(message, category, scores, matched_keywords,db_path)
+        first_record = insert_classification(message, category, scores, matched_keywords,db_path)
         # insert the second row with the same parameters' values
-        insert_classification(message, category, scores, matched_keywords,db_path)
+        second_record = insert_classification(message, category, scores, matched_keywords,db_path)
+        assert isinstance(first_record, int)
+        assert isinstance(second_record, int)
+        assert first_record != second_record
         connection = sqlite3.connect(db_path)
         cursor = connection.cursor()
         cursor.execute("SELECT COUNT(*) FROM classifications")
@@ -112,6 +122,73 @@ def test_insert_two_valid_classifications(message, category, scores, matched_key
         if connection is not None:
             connection.close()
 
+def test_get_classifications_with_multiple_records(tmp_path):
+    cursor = None
+    connection = None
+    db_path = tmp_path / "classifications_temp.db"
+    try:
+        create_table(db_path)
+        message1 = "there is a bug "
+        category1 = "Technical issue"
+        scores1 = {"Technical issue": 1, "Billing issue": 0}
+        matched_keywords1 = {"Technical issue": ["bug"], "Billing issue": []}
+        insert_classification(message1, category1, scores1, matched_keywords1, db_path)
+        message2 = "i want a refund on ly billing"
+        category2 = "Billing issue"
+        scores2 = {"Technical issue": 0, "Billing issue": 2}
+        matched_keywords2 = {"Technical issue": [], "Billing issue": ["refund", "billing"]}
+        insert_classification(message2, category2, scores2, matched_keywords2, db_path)
+        connection = sqlite3.connect(db_path)
+        cursor = connection.cursor()
+        records_list = get_classifications(db_path)
+        cursor.execute("SELECT COUNT(*) FROM classifications")
+        nbr_records = cursor.fetchone()
+        assert nbr_records[0] == len(records_list)
+        assert records_list[0]["id"] == 1
+        assert records_list[1]["id"] == 2
+        expected_records = [
+            (message1, category1, scores1, matched_keywords1),
+            (message2, category2, scores2, matched_keywords2)
+        ]
+        for record, expected in zip(records_list, expected_records):
+            assert record["message"] == expected[0]
+            assert record["category"] == expected[1]
+            assert record["scores"] == expected[2]
+            assert record["matched_keywords"] == expected[3]
+            assert isinstance(record["scores"], dict)
+            assert isinstance(record["matched_keywords"], dict)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
 
+def test_get_classifications_with_no_records(tmp_path):
+    db_path = tmp_path / "classifications_temp.db"
+    create_table(db_path)
+    records_list = get_classifications(db_path)
+    assert records_list == []
 
+def test_get_classification_by_id_exist(tmp_path):
+    db_path = tmp_path / "classifications_temp.db"
+    create_table(db_path)
+    message1 = "there is a bug "
+    category1 = "Technical issue"
+    scores1 = {"Technical issue": 1, "Billing issue": 0}
+    matched_keywords1 = {"Technical issue": ["bug"], "Billing issue": []}
+    insert_classification(message1, category1, scores1, matched_keywords1, db_path)
+    record_id1 = get_classification_by_id(1, db_path)
+    assert record_id1["id"] == 1
+    assert isinstance(record_id1, dict)
+    assert record_id1["message"] == message1
+    assert record_id1["scores"] == scores1
+    assert record_id1["category"] == category1
+    assert record_id1["matched_keywords"] == matched_keywords1
+    assert isinstance(record_id1["scores"], dict)
+    assert record_id1["created_at"] is not None
 
+def test_get_classification_by_id_no_record(tmp_path):
+    db_path = tmp_path / "classifications_temp.db"
+    create_table(db_path)
+    record_id1 = get_classification_by_id(1, db_path)
+    assert record_id1 is None

@@ -51,6 +51,8 @@ def insert_classification(message, category, scores, matched_keywords, db_path="
             (message, category, scores_json, matched_keywords_json)
         )
         connection.commit()
+        inserted_record_id = cursor.lastrowid
+        return inserted_record_id
     except sqlite3.Error:
         if connection is not None:
             connection.rollback()
@@ -69,23 +71,48 @@ def get_classifications(db_path="classifications.db"):
         cursor = connection.cursor()
         cursor.execute("SELECT * FROM classifications ORDER BY id")
         all_records_tuple = cursor.fetchall() #a list of tuples
-        if len(all_records_tuple) == 0:
+        if not all_records_tuple:
             logger.info("No records found! The table is still empty")
             return []
-        else:
-            all_records_list = []
-            for record in all_records_tuple:
-                record_dict = {}
-                record_dict["id"] = record[0]
-                record_dict["message"] = record[1]
-                record_dict["category"] = record[2]
-                scores = json.loads(record[3])
-                matched_keywords = json.loads(record[4])
-                record_dict["scores"] = scores
-                record_dict["matched_keywords"] = matched_keywords
-                all_records_list.append(record_dict)
-                print(f'record_dict: {record_dict}')
-            return all_records_list
+        all_records_list = []
+        for record in all_records_tuple:
+            record_dict = {}
+            record_dict["id"] = record[0]
+            record_dict["message"] = record[1]
+            record_dict["category"] = record[2]
+            scores = json.loads(record[3])
+            matched_keywords = json.loads(record[4])
+            record_dict["scores"] = scores
+            record_dict["matched_keywords"] = matched_keywords
+            record_dict["created_at"] = record[5]
+            all_records_list.append(record_dict)
+        return all_records_list
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+def get_classification_by_id(classification_id, db_path="classifications.db"):
+    cursor = None
+    connection = None
+    try:
+        connection = sqlite3.connect(db_path)
+        cursor = connection.cursor()
+        cursor.execute("SELECT * FROM classifications WHERE id = ?",
+            (classification_id,))
+        record = cursor.fetchone()
+        if record is None:
+            logger.info("No record found with this ID!")
+            return None
+        record_dict = {}
+        record_dict["id"] = record[0]
+        record_dict["message"] = record[1]
+        record_dict["category"] = record[2]
+        record_dict["scores"] = json.loads(record[3])
+        record_dict["matched_keywords"] = json.loads(record[4])
+        record_dict["created_at"] = record[5]
+        return record_dict
     finally:
         if cursor is not None:
             cursor.close()
