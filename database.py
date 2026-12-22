@@ -63,6 +63,7 @@ def insert_classification(message, category, scores, matched_keywords, db_path="
         if connection is not None:
             connection.close()
 
+####### return all the records from the table
 def get_classifications(db_path="classifications.db"):
     cursor = None
     connection = None
@@ -93,6 +94,7 @@ def get_classifications(db_path="classifications.db"):
         if connection is not None:
             connection.close()
 
+####### return a specific record by its ID from the table
 def get_classification_by_id(classification_id, db_path="classifications.db"):
     cursor = None
     connection = None
