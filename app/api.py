@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from app.scoring_engine import MessageClassifier
 from contextlib import asynccontextmanager
-from database import create_table, insert_classification
+from database import create_table, insert_classification, get_classifications
 import logging
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,15 @@ class ClassificationResponse(BaseModel):
     scores: dict[str, int]
     matched_keywords: dict[str, list[str]]
 
+class ClassificationRecord(BaseModel):
+    id: int
+    message: str
+    category: str
+    scores: dict[str, int]
+    matched_keywords: dict[str, list[str]]
+    created_at :str
+
+
 message_classifier = MessageClassifier(support_categories)
 
 
@@ -34,7 +43,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app(db_path="classifications.db"):
-    app = FastAPI(lifespan=lifespan) #this line will call immediately the function lifespan
+    app = FastAPI(lifespan=lifespan) ## Registers the lifespan handler
     app.state.db_path = db_path
 
     @app.get("/health")
@@ -63,6 +72,21 @@ def create_app(db_path="classifications.db"):
                 status_code=500,
                 detail="An internal server error occurred."
             ) from e
+
+    @app.get("/classifications", response_model=list[ClassificationRecord])
+    def get_classifications_records():
+        try:
+            records = get_classifications(db_path=app.state.db_path)
+            return records
+        except sqlite3.Error as e:
+            logger.exception("Database error while getting the classifications' records")
+            raise HTTPException(
+                status_code=500,
+                detail="An internal server error occurred."
+            ) from e
+
+
+
 
     return app
 
