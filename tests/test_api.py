@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.api import app, create_app
-from database import get_classification_by_id, get_classifications
+from database import fetch_classification_by_id, fetch_classifications
 
 client = TestClient(app)
 def test_health_check():
@@ -61,7 +61,7 @@ def test_classify_normal_message_in_database(tmp_path):
     with TestClient(test_app) as client:
         response = client.post('/classify', json={"message": 'I have a payment error'})
         assert response.status_code == 200
-        record = get_classification_by_id(response.json()["id"], db_path=db_path)
+        record = fetch_classification_by_id(response.json()["id"], db_path=db_path)
         assert record["message"] == "I have a payment error"
         assert isinstance(response.json()["id"], int)
         assert record["id"] == response.json()["id"]
@@ -76,7 +76,7 @@ def test_classify_empty_message_in_database(tmp_path):
         response = client.post('/classify', json={"message": ""})
         assert response.status_code == 422
         assert response.json()["detail"] == "Please enter a non-empty message!"
-        assert len(get_classifications(db_path=db_path)) == 0
+        assert len(fetch_classifications(db_path=db_path)) == 0
 
 def test_get_classifications(tmp_path):
     db_path = tmp_path / "classifications_test.db"
@@ -179,3 +179,29 @@ def test_get_classifications_from_empty_db(tmp_path):
         response_classifications = client.get('/classifications')
         assert response_classifications.status_code == 200
         assert response_classifications.json() == []
+
+def test_get_classification_by_id(tmp_path):
+    db_path = tmp_path / "classifications_test.db"
+    test_app = create_app(db_path)
+    with TestClient(test_app) as client:
+        record1 =client.post('/classify',json={"message": "I have a payment error"})
+        id1 = record1.json()["id"]
+        response_classification_id1 = client.get(f'/classifications/{id1}')
+        assert response_classification_id1.status_code == 200
+        assert id1 == response_classification_id1.json()["id"]
+        assert response_classification_id1.json()["message"] == "I have a payment error"
+        assert response_classification_id1.json()["category"] == "Multiple categories"
+        assert response_classification_id1.json()["scores"] == {"Technical issue": 1, "Billing issue": 1 }
+        assert response_classification_id1.json()["matched_keywords"] == {"Technical issue": ["error"],"Billing issue": ["payment"]}
+        assert isinstance(response_classification_id1.json()["created_at"], str)
+        assert response_classification_id1.json()["created_at"]
+
+def test_get_not_existing_classification(tmp_path):
+    db_path = tmp_path / "classifications_test.db"
+    test_app = create_app(db_path)
+    with TestClient(test_app) as client:
+        response_classifications = client.get('/classifications/1')
+        assert response_classifications.status_code == 404
+        assert response_classifications.json()["detail"] == "Classification with that ID not found"
+
+

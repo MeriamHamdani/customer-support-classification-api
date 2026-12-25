@@ -64,7 +64,7 @@ def insert_classification(message, category, scores, matched_keywords, db_path="
             connection.close()
 
 ####### return all the records from the table
-def get_classifications(db_path="classifications.db"):
+def fetch_classifications(db_path="classifications.db"):
     cursor = None
     connection = None
     try:
@@ -95,7 +95,7 @@ def get_classifications(db_path="classifications.db"):
             connection.close()
 
 ####### return a specific record by its ID from the table
-def get_classification_by_id(classification_id, db_path="classifications.db"):
+def fetch_classification_by_id(classification_id, db_path="classifications.db"):
     cursor = None
     connection = None
     try:

@@ -4,8 +4,8 @@ import pytest
 from database import (
     create_table,
     insert_classification,
-    get_classifications,
-    get_classification_by_id,
+    fetch_classifications,
+    fetch_classification_by_id,
 )
 import sqlite3
 
@@ -122,7 +122,7 @@ def test_insert_two_valid_classifications(message, category, scores, matched_key
         if connection is not None:
             connection.close()
 
-def test_get_classifications_with_multiple_records(tmp_path):
+def test_fetch_classifications_with_multiple_records(tmp_path):
     cursor = None
     connection = None
     db_path = tmp_path / "classifications_temp.db"
@@ -140,7 +140,7 @@ def test_get_classifications_with_multiple_records(tmp_path):
         insert_classification(message2, category2, scores2, matched_keywords2, db_path)
         connection = sqlite3.connect(db_path)
         cursor = connection.cursor()
-        records_list = get_classifications(db_path)
+        records_list = fetch_classifications(db_path)
         cursor.execute("SELECT COUNT(*) FROM classifications")
         nbr_records = cursor.fetchone()
         assert nbr_records[0] == len(records_list)
@@ -163,13 +163,13 @@ def test_get_classifications_with_multiple_records(tmp_path):
         if connection is not None:
             connection.close()
 
-def test_get_classifications_with_no_records(tmp_path):
+def test_fetch_classifications_with_no_records(tmp_path):
     db_path = tmp_path / "classifications_temp.db"
     create_table(db_path)
-    records_list = get_classifications(db_path)
+    records_list = fetch_classifications(db_path)
     assert records_list == []
 
-def test_get_classification_by_id_exist(tmp_path):
+def test_fetch_classification_by_id_exist(tmp_path):
     db_path = tmp_path / "classifications_temp.db"
     create_table(db_path)
     message1 = "there is a bug "
@@ -177,7 +177,7 @@ def test_get_classification_by_id_exist(tmp_path):
     scores1 = {"Technical issue": 1, "Billing issue": 0}
     matched_keywords1 = {"Technical issue": ["bug"], "Billing issue": []}
     insert_classification(message1, category1, scores1, matched_keywords1, db_path)
-    record_id1 = get_classification_by_id(1, db_path)
+    record_id1 = fetch_classification_by_id(1, db_path)
     assert record_id1["id"] == 1
     assert isinstance(record_id1, dict)
     assert record_id1["message"] == message1
@@ -187,8 +187,8 @@ def test_get_classification_by_id_exist(tmp_path):
     assert isinstance(record_id1["scores"], dict)
     assert record_id1["created_at"] is not None
 
-def test_get_classification_by_id_no_record(tmp_path):
+def test_fetch_classification_by_id_no_record(tmp_path):
     db_path = tmp_path / "classifications_temp.db"
     create_table(db_path)
-    record_id1 = get_classification_by_id(1, db_path)
+    record_id1 = fetch_classification_by_id(1, db_path)
     assert record_id1 is None
